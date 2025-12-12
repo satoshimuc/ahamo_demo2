@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>ahamo クエストキャンペーン</title>
+    <!-- Noto Sans JP Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --ahamo-bg: #F5F6F8;
+            --ahamo-white: #FFFFFF;
+            --ahamo-text: #333333;
+            --ahamo-cyan: #00D1C1;
+            --ahamo-blue: #2E6EE6;
+            --ahamo-yellow: #EAFF00;
+            --ahamo-red: #FF5C5C;
+            --ahamo-purple: #A085E8;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: var(--ahamo-bg);
+            color: var(--ahamo-text);
+            overflow-x: hidden;
+        }
+
+        /* --- Animations --- */
+        .fade-in {
+            animation: fadeIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .stamp-animate {
+            animation: stampBounce 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes stampBounce {
+            0% { transform: scale(3); opacity: 0; }
+            50% { transform: scale(0.9); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* --- Custom UI --- */
+        .hero-pattern {
+            background-image: radial-gradient(var(--ahamo-purple) 1px, transparent 1px);
+            background-size: 20px 20px;
+            opacity: 0.1;
+        }
+
+        /* Stamp Card Styles */
+        .stamp-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            width: 100%;
+        }
+
+        .stamp-slot {
+            aspect-ratio: 1;
+            border: 2px dashed #ddd;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: white;
+            position: relative;
+        }
+
+        .stamp-slot.active {
+            border: 2px solid var(--ahamo-red);
+            background: #FFF5F5;
+        }
+
+        .stamp-mark {
+            width: 80%;
+            height: 80%;
+            background: var(--ahamo-red);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 900;
+            font-size: 24px;
+            transform: rotate(-10deg);
+            box-shadow: 2px 2px 0 rgba(0,0,0,0.1);
+        }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(4px);
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+
+        .modal-overlay.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-content {
+            background: white;
+            width: 90%;
+            max-width: 400px;
+            border-radius: 24px;
+            padding: 24px;
+            transform: scale(0.9);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-overlay.open .modal-content {
+            transform: scale(1);
+        }
+
+        .quest-item {
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .quest-item:active {
+            transform: scale(0.98);
+        }
+
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: #f00;
+            animation: fall linear forwards;
+        }
+        @keyframes fall {
+            to { transform: translateY(100vh) rotate(720deg); }
+        }
+
+        .safe-area-bottom {
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+    </style>
+</head>
+<body class="safe-area-bottom pb-10">
+
+    <!-- Header -->
+    <header class="bg-white/90 backdrop-blur-md h-[60px] flex items-center justify-between px-4 sticky top-0 z-50 shadow-sm">
+        <div class="flex items-center gap-2 font-bold text-xl text-[#333]">
+            <svg viewBox="0 0 24 24" class="w-6 h-6" style="fill:var(--ahamo-purple);">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                <line x1="3" y1="9" x2="21" y2="9" stroke="white" stroke-width="2"/>
+                <circle cx="12" cy="15" r="3" fill="white"/>
+            </svg>
+            <span>ahamo Quest</span>
+        </div>
+        <div class="flex items-center gap-1 text-xs font-bold text-[#A085E8] bg-[#F3F0FC] px-3 py-1 rounded-full">
+            <span id="header-stamp-count">0</span>/3 クリア
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-md mx-auto">
+
+        <!-- HERO: Stamp Card -->
+        <div class="relative bg-white rounded-b-[40px] shadow-sm pb-8 overflow-hidden mb-6">
+            <div class="absolute inset-0 hero-pattern"></div>
+            
+            <div class="relative z-10 pt-8 px-6 text-center">
+                <h1 class="text-2xl font-black text-[#333] mb-2">
+                    <span class="text-[#A085E8]">クエスト</span>をクリアして<br>
+                    特典をゲットしよう！
+                </h1>
+                <p class="text-gray-500 text-xs mb-6">
+                    ahamoをもっと便利に使うためのミッション。<br>
+                    全てクリアでdポイント(期間・用途限定)プレゼント！
+                </p>
+
+                <!-- Stamp Card -->
+                <div class="bg-white border-4 border-[#EAFF00] rounded-3xl p-6 shadow-lg relative transform rotate-1 mx-auto max-w-[320px]">
+                    <div class="absolute -top-3 left-1/2 transform -translate-x-1/2 bg-[#EAFF00] px-4 py-1 rounded-full text-xs font-bold text-[#333] shadow-sm">
+                        STAMP CARD
+                    </div>
+                    
+                    <div class="stamp-grid mt-2">
+                        <!-- Stamp 1 -->
+                        <div class="stamp-slot" id="stamp-slot-1">
+                            <span class="text-gray-200 font-bold text-2xl">1</span>
+                        </div>
+                        <!-- Stamp 2 -->
+                        <div class="stamp-slot" id="stamp-slot-2">
+                            <span class="text-gray-200 font-bold text-2xl">2</span>
+                        </div>
+                        <!-- Stamp 3 -->
+                        <div class="stamp-slot" id="stamp-slot-3">
+                            <span class="text-gray-200 font-bold text-2xl">3</span>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4 text-[10px] text-gray-400 font-bold">
+                        コンプリート特典：<span class="text-[#FF5C5C]">dポイント 100pt</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quest List -->
+        <div class="px-5 space-y-4 fade-in">
+            <h2 class="font-bold text-gray-800 text-lg flex items-center gap-2">
+                <span class="bg-[#333] text-white text-xs px-2 py-1 rounded">MISSION</span>
+                <span>挑戦中のクエスト</span>
+            </h2>
+
+            <!-- Quest 1: Ohmori -->
+            <div class="quest-item bg-white p-5 rounded-2xl shadow-sm border border-gray-100 relative overflow-hidden" onclick="openQuest(1)">
+                <div class="absolute top-0 right-0 w-16 h-16 bg-[#EAFF00] rounded-bl-full -mr-8 -mt-8 z-0"></div>
+                
+                <div class="relative z-10 flex items-center justify-between">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center text-2xl">🔥</div>
+                        <div>
+                            <div class="text-[10px] font-bold text-[#FF5C5C] mb-1">データ容量不足にサヨナラ</div>
+                            <h3 class="font-bold text-[#333]">「大盛り」の秘密を知る</h3>
+                        </div>
+                    </div>
+                    <div class="w-8 h-8 rounded-full border-2 border-gray-200 flex items-center justify-center text-gray-300 status-icon" id="status-icon-1">
+                        &gt;
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quest 2: Poi-Katsu -->
+            <div class="quest-item bg-white p-5 rounded-2xl shadow-sm border border-gray-100 relative overflow-hidden" onclick="openQuest(2)">
+                <div class="relative z-10 flex items-center justify-between">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-full bg-yellow-100 flex items-center justify-center text-2xl text-[#d4af37] font-bold">d</div>
+                        <div>
+                            <div class="text-[10px] font-bold text-[#d4af37] mb-1">dポイントがザクザク？</div>
+                            <h3 class="font-bold text-[#333]">「ポイ活」クイズに挑戦</h3>
+                        </div>
+                    </div>
+                    <div class="w-8 h-8 rounded-full border-2 border-gray-200 flex items-center justify-center text-gray-300 status-icon" id="status-icon-2">
+                        &gt;
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quest 3: Kaigai -->
+            <div class="quest-item bg-white p-5 rounded-2xl shadow-sm border border-gray-100 relative overflow-hidden" onclick="openQuest(3)">
+                <div class="relative z-10 flex items-center justify-between">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center text-2xl">✈️</div>
+                        <div>
+                            <div class="text-[10px] font-bold text-[#2E6EE6] mb-1">追加料金0円の衝撃</div>
+                            <h3 class="font-bold text-[#333]">海外利用エリアをチェック</h3>
+                        </div>
+                    </div>
+                    <div class="w-8 h-8 rounded-full border-2 border-gray-200 flex items-center justify-center text-gray-300 status-icon" id="status-icon-3">
+                        &gt;
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Complete Banner (Hidden by default) -->
+        <div id="complete-banner" class="hidden mt-8 px-6 text-center fade-in">
+            <div class="bg-gradient-to-r from-[#A085E8] to-[#2E6EE6] rounded-2xl p-6 text-white shadow-lg transform scale-105">
+                <div class="text-3xl mb-2">🎉</div>
+                <h3 class="font-bold text-xl mb-2">コンプリートおめでとう！</h3>
+                <p class="text-xs opacity-90 mb-4">全てのクエストをクリアしました。</p>
+                <button class="bg-white text-[#2E6EE6] font-bold py-3 px-8 rounded-full w-full shadow-md active:opacity-90 transition">
+                    特典を受け取る
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- MODALS -->
+    
+    <!-- Quest 1 Modal: Ohmori -->
+    <div class="modal-overlay" id="modal-1">
+        <div class="modal-content relative">
+            <button class="absolute top-4 right-4 text-gray-400 font-bold" onclick="closeModal()">✕</button>
+            <div class="text-center mb-6">
+                <div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center text-3xl mx-auto mb-4">🔥</div>
+                <h3 class="font-bold text-xl text-[#333]">ahamo大盛りとは？</h3>
+                <div class="w-10 h-1 bg-[#FF5C5C] mx-auto mt-2 rounded-full"></div>
+            </div>
+            
+            <div class="bg-gray-50 p-4 rounded-xl mb-6 text-left">
+                <p class="text-sm text-gray-600 leading-relaxed mb-4">
+                    基本の2,970円(20GB)に、<span class="font-bold text-[#FF5C5C] border-b-2 border-[#FF5C5C]/30">月額1,980円の大盛りオプション</span>を追加するだけで...
+                </p>
+                <div class="text-center font-bold text-2xl text-[#333] mb-2">
+                    合計 <span class="text-4xl">100GB</span> <span class="text-sm">/月</span>
+                </div>
+                <p class="text-xs text-gray-500 text-center">たっぷり使えるようになります！<br>テザリングも制限なし。</p>
+            </div>
+
+            <button onclick="completeQuest(1)" class="w-full bg-[#FF5C5C] text-white font-bold py-4 rounded-full shadow-lg active:scale-95 transition">
+                わかった！（スタンプGET）
+            </button>
+        </div>
+    </div>
+
+    <!-- Quest 2 Modal: Poi-Katsu (Quiz) -->
+    <div class="modal-overlay" id="modal-2">
+        <div class="modal-content relative">
+            <button class="absolute top-4 right-4 text-gray-400 font-bold" onclick="closeModal()">✕</button>
+            <div class="text-center mb-6">
+                <div class="w-16 h-16 bg-yellow-100 rounded-full flex items-center justify-center text-3xl mx-auto mb-4 font-bold text-[#d4af37]">Q</div>
+                <h3 class="font-bold text-xl text-[#333]">ポイ活クイズ</h3>
+                <div class="w-10 h-1 bg-[#d4af37] mx-auto mt-2 rounded-full"></div>
+            </div>
+            
+            <p class="text-sm text-gray-600 mb-6 font-bold text-center">
+                「ahamo ポイ活」を利用すると、<br>dポイントがザクザク貯まる決済方法は？
+            </p>
+
+            <div class="space-y-3">
+                <button onclick="wrongAnswer()" class="w-full border-2 border-gray-200 py-3 rounded-xl font-bold text-gray-600 hover:bg-gray-50 transition">
+                    現金払い
+                </button>
+                <button onclick="completeQuest(2)" class="w-full border-2 border-[#d4af37] bg-yellow-50 py-3 rounded-xl font-bold text-[#d4af37] hover:bg-yellow-100 transition relative overflow-hidden">
+                    <span class="relative z-10">d払い</span>
+                </button>
+                <button onclick="wrongAnswer()" class="w-full border-2 border-gray-200 py-3 rounded-xl font-bold text-gray-600 hover:bg-gray-50 transition">
+                    銀行振込
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quest 3 Modal: Kaigai -->
+    <div class="modal-overlay" id="modal-3">
+        <div class="modal-content relative">
+            <button class="absolute top-4 right-4 text-gray-400 font-bold" onclick="closeModal()">✕</button>
+            <div class="text-center mb-6">
+                <div class="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center text-3xl mx-auto mb-4">✈️</div>
+                <h3 class="font-bold text-xl text-[#333]">海外利用について</h3>
+                <div class="w-10 h-1 bg-[#2E6EE6] mx-auto mt-2 rounded-full"></div>
+            </div>
+            
+            <div class="bg-gray-50 p-4 rounded-xl mb-6 text-left">
+                <h4 class="font-bold text-[#2E6EE6] mb-2 text-sm">✅ 追加料金 0円</h4>
+                <p class="text-xs text-gray-600 mb-4">申込み不要。いつものスマホがそのまま海外で使えます。</p>
+
+                <h4 class="font-bold text-[#2E6EE6] mb-2 text-sm">✅ 対応エリア</h4>
+                <p class="text-xs text-gray-600">
+                    日本人の渡航先 <span class="font-bold text-lg text-[#333]">約98%</span> をカバー。<br>
+                    アメリカ、ハワイ、韓国、台湾、タイなど91の国・地域に対応しています。
+                </p>
+            </div>
+
+            <button onclick="completeQuest(3)" class="w-full bg-[#2E6EE6] text-white font-bold py-4 rounded-full shadow-lg active:scale-95 transition">
+                すごい！（スタンプGET）
+            </button>
+        </div>
+    </div>
+
+    <!-- LIFF SDK -->
+    <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+
+    <script>
+        // State
+        const state = {
+            stamps: [false, false, false] // Quest 1, 2, 3 status
+        };
+
+        // Modal Logic
+        let currentModal = null;
+
+        function openQuest(questId) {
+            // If already completed, maybe show a "Completed!" toast or do nothing
+            if (state.stamps[questId-1]) {
+                // Optionally: re-open modal to review info
+                // return; 
+            }
+            
+            const modal = document.getElementById(`modal-${questId}`);
+            if (modal) {
+                modal.classList.add('open');
+                currentModal = modal;
+            }
+        }
+
+        function closeModal() {
+            if (currentModal) {
+                currentModal.classList.remove('open');
+                currentModal = null;
+            }
+        }
+
+        function wrongAnswer() {
+            alert("惜しい！dポイントといえば...？");
+        }
+
+        function completeQuest(questId) {
+            closeModal();
+
+            if (state.stamps[questId-1]) return; // Already done
+
+            // Update State
+            state.stamps[questId-1] = true;
+
+            // Update UI (Delay slightly for modal close animation)
+            setTimeout(() => {
+                // 1. Stamp Animation
+                const slot = document.getElementById(`stamp-slot-${questId}`);
+                slot.classList.add('active');
+                slot.innerHTML = `<div class="stamp-mark stamp-animate">済</div>`;
+
+                // 2. List Item Update
+                const icon = document.getElementById(`status-icon-${questId}`);
+                icon.innerHTML = "✓";
+                icon.className = "w-8 h-8 rounded-full bg-[#00D1C1] text-white flex items-center justify-center font-bold shadow-md stamp-animate";
+                
+                // 3. Header Counter
+                const count = state.stamps.filter(Boolean).length;
+                document.getElementById('header-stamp-count').textContent = count;
+
+                // 4. Check Complete
+                if (count === 3) {
+                    showCompletion();
+                }
+            }, 300);
+        }
+
+        function showCompletion() {
+            setTimeout(() => {
+                confettiEffect();
+                const banner = document.getElementById('complete-banner');
+                banner.classList.remove('hidden');
+                
+                // Scroll to bottom
+                window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+            }, 800);
+        }
+
+        // Simple Confetti Effect
+        function confettiEffect() {
+            const colors = ['#FF5C5C', '#00D1C1', '#EAFF00', '#A085E8'];
+            for (let i = 0; i < 50; i++) {
+                const conf = document.createElement('div');
+                conf.className = 'confetti';
+                conf.style.left = Math.random() * 100 + 'vw';
+                conf.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                conf.style.animationDuration = (Math.random() * 2 + 2) + 's';
+                document.body.appendChild(conf);
+                
+                // Cleanup
+                setTimeout(() => conf.remove(), 4000);
+            }
+        }
+
+        // Initialize LIFF
+        document.addEventListener('DOMContentLoaded', () => {
+            try {
+                liff.init({ liffId: "LIFF_ID_PLACEHOLDER" })
+                    .then(() => {
+                        console.log("LIFF Initialized");
+                    })
+                    .catch((err) => {
+                        console.log("LIFF Init Error:", err);
+                    });
+            } catch (e) {
+                console.log("LIFF not loaded");
+            }
+        });
+    </script>
+</body>
+</html>
